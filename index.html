@@ -75,6 +75,15 @@ button.hot{background:#ff7d7d}
 #big p{font-size:18px;color:#cfe8f5;margin:14px 0 0}
 #big canvas{margin-top:14px;max-width:100%}
 #vents{position:absolute;left:50%;bottom:120px;transform:translateX(-50%);display:none;gap:8px;pointer-events:auto;flex-wrap:wrap;justify-content:center;width:90%}
+#toast{position:absolute;left:50%;top:96px;transform:translateX(-50%);display:none;background:#0b2436f0;border:2px solid #ffd86b;padding:10px 16px;border-radius:14px;font-weight:800;font-size:15px;text-align:center;width:max-content;max-width:90%}
+.act,#mapb,#vents button{touch-action:none}
+.act .k{font-size:inherit}
+body.touch .k{display:none}
+body.touch .opt button{padding:10px 16px}
+body.touch .colors i{width:40px;height:40px}
+body.touch #vents button{padding:16px 18px}
+body.touch #mapb{padding:12px 16px;font-size:20px}
+@media (min-width:700px) and (min-height:600px){body.touch .act{width:108px;height:108px;font-size:14px}body.touch .act em{font-size:38px}body.touch #btns{gap:16px;right:calc(22px + env(safe-area-inset-right));bottom:calc(30px + env(safe-area-inset-bottom))}body.touch #vents{bottom:180px;width:50%}body.touch #tasks{font-size:14.5px}body.touch #left{width:290px}body.touch .vp{min-height:54px;font-size:16px}body.touch #log{font-size:15px}}
 #home{position:fixed;left:12px;bottom:10px;z-index:6;color:#5f8da6;font-size:12px;text-decoration:none}
 @media (max-width:640px){.act{width:70px;height:70px;font-size:10.5px}.act em{font-size:22px}#where{top:auto;bottom:6px}#tasks{font-size:11px}#meet .card{padding:14px}#votes{grid-template-columns:1fr 1fr}.vp{font-size:12px;min-height:36px;padding:4px 6px}}
 </style>
@@ -96,8 +105,10 @@ button.hot{background:#ff7d7d}
  <div class="help">
   <b>고양이</b> — 임무를 다 끝내거나, 회의에서 범인을 모두 쫓아내면 승리<br>
   <b>범인</b> — 들키지 않게 해치워서 고양이 수를 줄이면 승리. 환풍구와 방해 공작 가능<br>
-  PC: WASD 이동 · E 사용 · R 신고 · Q 해치우기 · V 환풍구 · F 방해 · M 지도<br>
-  폰: 화면 왼쪽을 끌어서 이동, 오른쪽 버튼으로 행동
+  <b>의사</b> — 가까운 고양이에게 보호막을 걸어 공격을 한 번 막아 줘요<br>
+  <b>경찰</b> — 가까운 고양이를 조사하면 범인인지 알 수 있어요 (둘 다 회의 사이에 한 번씩)<br>
+  PC: WASD 이동 · E 사용 · C 의사/경찰 능력 · R 신고 · Q 해치우기 · V 환풍구 · F 방해 · M 지도<br>
+  폰·태블릿: 화면 왼쪽을 끌어서 이동, 오른쪽 버튼으로 행동
  </div>
 </div></div>
 
@@ -119,13 +130,14 @@ button.hot{background:#ff7d7d}
  <button id="mapb">🗺️</button>
  <div id="vents"></div>
  <div id="btns">
-  <button class="act" id="bsab"><em>⚡</em>방해 F</button>
-  <button class="act" id="bvent"><em>🕳️</em>환풍구 V</button>
-  <button class="act hot" id="bkill"><em>🐾</em><span>해치우기 Q</span></button>
-  <button class="act" id="breport"><em>📢</em>신고 R</button>
-  <span></span>
-  <button class="act" id="buse"><em>✋</em><span>사용 E</span></button>
+  <button class="act" id="bsab"><em>⚡</em><span>방해<span class="k"> F</span></span></button>
+  <button class="act" id="bvent"><em>🕳️</em><span>환풍구<span class="k"> V</span></span></button>
+  <button class="act hot" id="bkill"><em>🐾</em><span>해치우기<span class="k"> Q</span></span></button>
+  <button class="act" id="breport"><em>📢</em><span>신고<span class="k"> R</span></span></button>
+  <button class="act" id="bjob"><em></em><span></span></button>
+  <button class="act" id="buse"><em>✋</em><span>사용<span class="k"> E</span></span></button>
  </div>
+ <div id="toast"></div>
  <div id="stick"><i></i></div>
 </div>
 
@@ -154,12 +166,16 @@ button.hot{background:#ff7d7d}
 <div id="big"><h2 id="bt"></h2><p id="bp"></p><canvas id="bc" width="520" height="190"></canvas></div>
 <a id="home" href="https://jaycestart.github.io/playverse/">← PLAYVERSE</a>
 
-<script src="game.js?v=1"></script>
+<script src="game.js?v=2"></script>
 <script>
 'use strict';
 const G=NYANG,T=G.T,$=id=>document.getElementById(id);
 const SERVER=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)?'ws://localhost:8787/nyang':'wss://sullae-run-server.onrender.com/nyang';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let job=null,checked={},guarded=0;
+const JOB={doctor:{icon:'💉',name:'의사',verb:'보호',desc:'가까운 고양이에게 보호막을 걸어 공격을 한 번 막아 주세요'},police:{icon:'🔍',name:'경찰',verb:'조사',desc:'가까운 고양이를 조사하면 범인인지 알 수 있어요'}};
+let toastT=null;
+function toast(m){const e=$('toast');e.textContent=m;e.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>e.style.display='none',3500)}
 let net=null,solo=false,me=0,code='',host=0,cfg={},phase='menu',roster={},role='crew',mates=[],tasks=[],alive=true;
 let my={x:0,y:0,ep:0,face:1,walk:0},others=new Map(),bodies=[],snap={pr:0,cd:0,sab:null,sc:0,v:-1,calls:1};
 let meet=null,dead=new Set(),killed=false,showMap=false,task=null,keys={},joy={id:null,x:0,y:0,ox:0,oy:0},myVote=null,voted=new Set();
@@ -205,8 +221,8 @@ function onMsg(d){switch(d.t){
  case'err':toMenu(d.m);break;
  case'lobby':host=d.host;cfg=d.cfg;roster={};for(const p of d.players)roster[p.id]=p;
   if(d.phase==='lobby'){phase='lobby';$('big').classList.remove('on');task=null;show(solo&&!ended?'menu':'lobby');drawLobby()}break;
- case'start':ended=false;role=d.role;mates=d.mates;tasks=d.tasks;alive=true;killed=false;others.clear();bodies=[];dead=new Set();phase='play';showMap=false;show(null);
-  big(role==='imp'?'당신은 범인':'당신은 고양이',role==='imp'?(mates.length>1?'한패: '+mates.filter(i=>i!==me).map(i=>roster[i].name).join(', '):'들키지 않게 해치우세요'):`우리 중에 범인이 ${d.n}마리 있어요`,role==='imp'?'#ff7d7d':'#4fd8e8',3,role==='imp'?mates:[me]);break;
+ case'start':ended=false;role=d.role;job=d.job||null;checked={};guarded=0;snap={pr:0,cd:0,sab:null,sc:0,v:-1,calls:1,ab:0};$('toast').style.display='none';mates=d.mates;tasks=d.tasks;alive=true;killed=false;others.clear();bodies=[];dead=new Set();phase='play';showMap=false;show(null);
+  big(role==='imp'?'당신은 범인':job?'당신은 '+JOB[job].icon+' '+JOB[job].name:'당신은 고양이',role==='imp'?(mates.length>1?'한패: '+mates.filter(i=>i!==me).map(i=>roster[i].name).join(', '):'들키지 않게 해치우세요'):job?JOB[job].desc:`우리 중에 범인이 ${d.n}마리 있어요`,role==='imp'?'#ff7d7d':'#4fd8e8',3,role==='imp'?mates:[me]);break;
  case'pos':my.x=d.x;my.y=d.y;my.ep=d.ep;break;
  case's':{const seen=new Set();for(const[id,x,y,a]of d.p){seen.add(id);let o=others.get(id);
    if(!o||Math.hypot(o.x-x,o.y-y)>200)others.set(id,o={x,y,tx:x,ty:y,face:1,walk:0,a});
@@ -214,9 +230,13 @@ function onMsg(d){switch(d.t){
   for(const id of others.keys())if(!seen.has(id))others.delete(id);
   bodies=d.b;if(d.sab&&!snap.sab)sfx.alarm();snap=d;break}
  case'task':tasks[d.i].done=true;sfx.ok();break;
+ case'note':toast(d.m);sfx.ok();break;
+ case'ability':{const p=roster[d.id];if(!p)break;sfx.ok();
+  if(d.job==='doctor'){guarded=d.id;toast('💉 '+p.name+' 고양이에게 보호막을 걸었어요')}
+  else{checked[d.id]=d.imp;toast(d.imp?'🚨 '+p.name+' 고양이는 범인이에요!':'✅ '+p.name+' 고양이는 범인이 아니에요')}break}
  case'fx':if(sfx[d.s])sfx[d.s]();break;
  case'died':alive=false;task=null;if(d.by){killed=true;sfx.died();show(null);big('당했다냥…',roster[d.by].name+' 고양이가 범인이었어요. 유령이 되어 임무는 계속할 수 있어요.','#ff7d7d',3.5,[d.by])}break;
- case'meet':phase='meet';task=null;showMap=false;meet={...d,t0:performance.now()};dead=new Set(d.dead);myVote=null;voted=new Set();bodies=[];
+ case'meet':phase='meet';task=null;guarded=0;showMap=false;meet={...d,t0:performance.now()};dead=new Set(d.dead);myVote=null;voted=new Set();bodies=[];
   $('log').innerHTML='';sfx.meet();show('meet');$('big').classList.remove('on');drawMeet();break;
  case'chat':{if(phase!=='meet')break;const p=roster[d.id];if(!p)break;const e=document.createElement('div');if(d.ghost)e.className='g';
   e.innerHTML=`<b style="color:${G.COLORS[p.color][0]}">${esc(p.name)}</b> ${esc(d.text)}`;$('log').appendChild(e);$('log').scrollTop=1e6;break}
@@ -244,8 +264,8 @@ function drawLobby(){
  const ps=Object.values(roster);
  $('plist').innerHTML=ps.map(p=>`<div><span class="dot" style="background:${G.COLORS[p.color][0]}"></span>${esc(p.name)}${p.id===host?' 👑':''}</div>`).join('');
  const mine=roster[me];swatches($('lcolors'),mine?mine.color:-1,new Set(ps.map(p=>p.color)),i=>send({t:'color',c:i}));
- const rows=[['total','전체 고양이 (빈자리는 봇)',1],['imps','범인 수',1],['tasks','한 명당 임무',1],['cool','해치우기 대기(초)',5]];
- $('opts').innerHTML=rows.map(([k,n])=>`<div class="opt"><span>${n}</span><span>${me===host?`<button class="alt" data-o="${k}" data-d="-1">−</button>`:''}<span class="v">${cfg[k]}</span>${me===host?`<button class="alt" data-o="${k}" data-d="1">+</button>`:''}</span></div>`).join('');
+ const rows=[['total','전체 고양이 (빈자리는 봇)',1],['imps','범인 수',1],['tasks','한 명당 임무',1],['cool','해치우기 대기(초)',5],['doctor','💉 의사',1],['police','🔍 경찰',1]];
+ $('opts').innerHTML=rows.map(([k,n])=>`<div class="opt"><span>${n}</span><span>${me===host?`<button class="alt" data-o="${k}" data-d="-1">−</button>`:''}<span class="v">${k==='doctor'||k==='police'?(cfg[k]?'있음':'없음'):cfg[k]}</span>${me===host?`<button class="alt" data-o="${k}" data-d="1">+</button>`:''}</span></div>`).join('');
  for(const b of $('opts').querySelectorAll('button'))b.onclick=()=>{const r=rows.find(r=>r[0]===b.dataset.o);send({t:'cfg',[r[0]]:cfg[r[0]]+r[2]*b.dataset.d})};
  $('start').style.display=me===host?'':'none';
  $('lmsg').textContent=me===host?'6마리까지는 범인 1, 7~8마리는 최대 2, 9마리부터 최대 3':'방장이 시작하기를 기다리는 중…';
@@ -258,7 +278,7 @@ function drawMeet(){
  const voting=(performance.now()-meet.t0)/1000>=meet.talk;
  $('votes').innerHTML='';
  for(const p of Object.values(roster)){const e=document.createElement('button');e.className='vp'+(dead.has(p.id)?' dead':'')+(myVote===p.id?' pick':'');
-  e.innerHTML=`<span class="dot" style="background:${G.COLORS[p.color][0]}"></span><span style="${mates.includes(p.id)?'color:#ff7d7d':''}">${esc(p.name)}${p.id===me?' (나)':''}</span>${voted.has(p.id)?'<span class="ok">✔</span>':''}`;
+  e.innerHTML=`<span class="dot" style="background:${G.COLORS[p.color][0]}"></span><span style="${mates.includes(p.id)?'color:#ff7d7d':''}">${p.id in checked?(checked[p.id]?'🚨 ':'✅ '):''}${esc(p.name)}${p.id===me?' (나)':''}</span>${voted.has(p.id)?'<span class="ok">✔</span>':''}`;
   e.disabled=!voting||!alive||myVote!==null||dead.has(p.id);e.onclick=()=>cast(p.id);$('votes').appendChild(e)}
  $('skip').disabled=!voting||!alive||myVote!==null;
  const living=Object.values(roster).filter(p=>!dead.has(p.id)&&p.id!==me);
@@ -353,7 +373,7 @@ function render(dt){
  for(const[id,x,y]of bodies)if(roster[id])list.push({y:y-30,f:()=>cat(ctx,x,y,roster[id].color,1,0,false,.95,true)});
  for(const[id,o]of others){const p=roster[id];if(!p)continue;
   const f=Math.min(1,dt*14),dx=(o.tx-o.x)*f,dy=(o.ty-o.y)*f;o.x+=dx;o.y+=dy;if(Math.abs(o.tx-o.x)+Math.abs(o.ty-o.y)>3)o.walk+=dt*11;
-  list.push({y:o.y,f:()=>{cat(ctx,o.x,o.y+14,p.color,o.face,o.walk,!o.a);label(ctx,p.name,o.x,o.y-78,mates.includes(id)?'#ff7d7d':'#fff')}})}
+  list.push({y:o.y,f:()=>{cat(ctx,o.x,o.y+14,p.color,o.face,o.walk,!o.a);label(ctx,(id===guarded?'🛡️ ':'')+(id in checked?(checked[id]?'🚨 ':'✅ '):'')+p.name,o.x,o.y-78,mates.includes(id)||checked[id]?'#ff7d7d':'#fff')}})}
  if(roster[me]&&snap.v<0)list.push({y:my.y,f:()=>{cat(ctx,my.x,my.y+14,roster[me].color,my.face,my.walk,!alive);label(ctx,roster[me].name,my.x,my.y-78,role==='imp'?'#ff7d7d':'#ffd86b')}});
  list.sort((a,b)=>a.y-b.y).forEach(e=>e.f());
  if(alive){ // 어둠 + 시야
@@ -378,7 +398,7 @@ function drawMiniMap(){
 
 /* ── 행동 ── */
 function context(){
- const c={use:null,report:null,kill:null,vent:false},P={x:my.x,y:my.y};
+ const c={use:null,report:null,kill:null,job:null,vent:false},P={x:my.x,y:my.y};
  if(phase!=='play')return c;
  let best=G.USE_R;
  if(role==='crew')tasks.forEach((t,i)=>{if(t.done)return;const d=G.dist(P,G.STATIONS[t.s]);if(d<best){best=d;c.use={kind:'task',i,s:G.STATIONS[t.s]}}});
@@ -386,6 +406,7 @@ function context(){
  if(!c.use&&alive&&snap.calls>0&&G.dist(P,G.BUTTON)<G.USE_R+40)c.use={kind:'button'};
  if(alive&&snap.v<0){
   let bd=G.REPORT_R;for(const[id,x,y]of bodies){const q={x,y},d=G.dist(P,q);if(d<bd&&G.los(P,q)){bd=d;c.report=id}}
+  if(job&&snap.ab){let jd=G.KILL_R+25;for(const[id,o]of others){if(!o.a||job==='police'&&id in checked)continue;const q={x:o.tx,y:o.ty},d=G.dist(P,q);if(d<jd&&G.los(P,q)){jd=d;c.job=id}}}
   if(role==='imp'&&snap.cd<=0){let kd=G.KILL_R;for(const[id,o]of others){if(!o.a||mates.includes(id))continue;const q={x:o.tx,y:o.ty},d=G.dist(P,q);if(d<kd&&G.los(P,q)){kd=d;c.kill=id}}}
  }
  c.vent=alive&&role==='imp'&&(snap.v>=0||G.VENTS.some(v=>G.dist(P,v)<G.USE_R));
@@ -396,31 +417,36 @@ function act(a){
  if(a==='use'&&c.use){if(c.use.kind==='button')send({t:'button'});else openTask(c.use)}
  if(a==='report'&&c.report)send({t:'report',id:c.report});
  if(a==='kill'&&c.kill)send({t:'kill',id:c.kill});
+ if(a==='job'&&c.job!==null)send({t:'ability',id:c.job});
  if(a==='vent'&&c.vent)send({t:'vent',to:snap.v>=0?-1:0});
  if(a==='sab'&&role==='imp'&&!snap.sab&&snap.sc<=0)$('sabm').classList.add('on');
 }
-for(const a of['use','report','kill','vent','sab'])$('b'+a).onclick=e=>{e.currentTarget.blur();act(a)};
+function tap(el,fn){el.addEventListener('pointerdown',e=>{if(el.disabled||e.button>0)return;e.preventDefault();fn()});el.addEventListener('click',e=>{if(e.detail===0)fn()})}
+for(const a of['use','report','kill','job','vent','sab'])tap($('b'+a),()=>act(a));
 for(const b of $('sabm').querySelectorAll('[data-k]'))b.onclick=()=>{send({t:'sab',k:b.dataset.k});$('sabm').classList.remove('on')};
 $('sabx').onclick=()=>$('sabm').classList.remove('on');
-$('mapb').onclick=e=>{e.currentTarget.blur();showMap=!showMap};
-let hudKey='',ventKey='';
+tap($('mapb'),()=>{showMap=!showMap});
+let hudKey='',ventKey='',lblKey='';
+function setLabel(id,text,key){const e=$(id).querySelector('span'),h=text+'<span class="k"> '+key+'</span>';if(e.dataset.h!==h){e.dataset.h=h;e.innerHTML=h}}
 function hud(){
  if(phase!=='play')return;const c=context();
  const set=(id,vis,on)=>{const e=$(id);e.style.display=vis?'':'none';e.disabled=!on};
  set('buse',true,!!c.use);set('breport',alive,c.report!==null);
  set('bkill',role==='imp'&&alive,c.kill!==null);set('bvent',role==='imp'&&alive,c.vent);set('bsab',role==='imp',!snap.sab&&snap.sc<=0);
- $('bkill').querySelector('span').textContent=snap.cd>0?Math.ceil(snap.cd)+'초':'해치우기 Q';
- $('buse').querySelector('span').textContent=c.use&&c.use.kind==='button'?'회의 소집 E':'사용 E';
+ setLabel('bkill',snap.cd>0?Math.ceil(snap.cd)+'초':'해치우기','Q');
+ setLabel('buse',c.use&&c.use.kind==='button'?'회의 소집':'사용','E');
+ const bj=$('bjob');bj.style.display=job&&alive?'':'none';bj.disabled=c.job===null;
+ if(job){bj.firstChild.textContent=JOB[job].icon;setLabel('bjob',snap.ab?JOB[job].verb:'회의 뒤','C')}
  $('bar').firstChild.style.width=snap.pr*100+'%';
  const lights=snap.sab&&snap.sab.k==='lights';
- const h=(role==='imp'?'<div class="imp">🐾 범인 — 고양이 수를 줄이세요</div>':'<div class="t">임무'+(alive?'':' (유령)')+'</div>'+tasks.map(t=>`<div class="${t.done?'d':''}">${ICON[G.STATIONS[t.s].k]} ${G.roomAt(G.STATIONS[t.s].x,G.STATIONS[t.s].y)}: ${G.STATIONS[t.s].n}</div>`).join(''));
+ const h=(role==='imp'?'<div class="imp">🐾 범인 — 고양이 수를 줄이세요</div>':'<div class="t">'+(job?JOB[job].icon+' '+JOB[job].name+' · ':'')+'임무'+(alive?'':' (유령)')+'</div>'+tasks.map(t=>`<div class="${t.done?'d':''}">${ICON[G.STATIONS[t.s].k]} ${G.roomAt(G.STATIONS[t.s].x,G.STATIONS[t.s].y)}: ${G.STATIONS[t.s].n}</div>`).join(''));
  if(h!==hudKey)$('tasks').innerHTML=hudKey=h;
  $('where').textContent=G.roomAt(my.x,my.y);
  const al=$('alarm');al.style.display=snap.sab?'block':'none';
  if(snap.sab)al.textContent=lights?'💡 불이 나갔어요! 발전실에서 고치세요':`🫧 산소가 새요! ${snap.sab.t}초 — 의무실·산호 온실 둘 다 잠그세요 (${snap.sab.done.filter(x=>x).length}/2)`;
  const vk=snap.v<0?'':String(snap.v);
  if(vk!==ventKey){ventKey=vk;const el=$('vents');el.style.display=vk?'flex':'none';el.innerHTML='';
-  if(vk)G.VENTS.forEach((v,i)=>{if(i===snap.v||v.net!==G.VENTS[snap.v].net)return;const b=document.createElement('button');b.className='alt';b.textContent='→ '+G.roomAt(v.x,v.y);b.onclick=()=>{b.blur();send({t:'vent',to:i})};el.appendChild(b)})}
+  if(vk)G.VENTS.forEach((v,i)=>{if(i===snap.v||v.net!==G.VENTS[snap.v].net)return;const b=document.createElement('button');b.className='alt';b.textContent='→ '+G.roomAt(v.x,v.y);tap(b,()=>send({t:'vent',to:i}));el.appendChild(b)})}
 }
 
 /* ── 임무 미니게임 ── */
@@ -489,7 +515,7 @@ const DIR={KeyW:[0,-1],ArrowUp:[0,-1],KeyS:[0,1],ArrowDown:[0,1],KeyA:[-1,0],Arr
 addEventListener('keydown',e=>{
  if(e.target.tagName==='INPUT'||e.repeat)return;
  if(DIR[e.code]){keys[e.code]=1;if(phase==='play')e.preventDefault()}
- const a={KeyE:'use',Space:'use',KeyR:'report',KeyQ:'kill',KeyV:'vent',KeyF:'sab'}[e.code];
+ const a={KeyE:'use',Space:'use',KeyR:'report',KeyQ:'kill',KeyV:'vent',KeyF:'sab',KeyC:'job'}[e.code];
  if(a&&phase==='play'){e.preventDefault();act(a)}
  if(e.code==='KeyM'&&phase==='play')showMap=!showMap;
  if(e.code==='Escape'){closeTask();showMap=false;$('sabm').classList.remove('on')}
@@ -501,6 +527,13 @@ cv.addEventListener('pointerdown',e=>{if(phase!=='play'||joy.id!==null||e.client
 cv.addEventListener('pointermove',e=>{if(e.pointerId!==joy.id)return;let x=e.clientX-joy.ox,y=e.clientY-joy.oy;const d=Math.hypot(x,y);if(d>50)x*=50/d,y*=50/d;joy.x=x/50;joy.y=y/50;$('stick').firstChild.style.transform=`translate(${x}px,${y}px)`});
 const joyEnd=e=>{if(e.pointerId!==joy.id)return;joy={id:null,x:0,y:0};$('stick').style.display='none';$('stick').firstChild.style.transform=''};
 cv.addEventListener('pointerup',joyEnd);cv.addEventListener('pointercancel',joyEnd);
+
+/* ── 폰·태블릿 ── */
+const touchOn=()=>document.body.classList.add('touch');
+if(matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>1&&/Mac|iPad|Android/.test(navigator.userAgent))touchOn();
+addEventListener('pointerdown',e=>{if(e.pointerType==='touch')touchOn()},true);
+for(const ev of['gesturestart','contextmenu'])document.addEventListener(ev,e=>{if(e.target.tagName!=='INPUT')e.preventDefault()});
+if(window.visualViewport){const fit=()=>{const m=$('meet'),v=visualViewport;m.style.top=v.offsetTop+'px';m.style.bottom='auto';m.style.height=v.height+'px'};visualViewport.addEventListener('resize',fit);visualViewport.addEventListener('scroll',fit);fit()}
 
 /* ── 루프 ── */
 let sendT=0,sent='',last=performance.now();
@@ -527,7 +560,7 @@ $('leave').onclick=()=>toMenu('');
 $('invite').onclick=()=>{navigator.clipboard.writeText(location.origin+location.pathname+'?room='+code).then(()=>$('lmsg').textContent='링크를 복사했어요. 친구에게 보내 주세요!',()=>$('lmsg').textContent='복사하지 못했어요. 코드 '+code+' 를 알려 주세요.')};
 const q=new URLSearchParams(location.search).get('room');if(q&&/^\d{4}$/.test(q))$('code').value=q;
 show('menu');
-window.__ny={step,G,onMsg,state:()=>({phase,me,role,alive,tasks,my,snap,roster,others:[...others],bodies,task,net,code})};
+window.__ny={step,G,onMsg,state:()=>({phase,me,role,job,checked,alive,tasks,my,snap,roster,others:[...others],bodies,task,net,code})};
 </script>
 </body>
 </html>
