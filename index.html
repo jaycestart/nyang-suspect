@@ -114,7 +114,7 @@ body.touch #tasks .row1{padding:6px 5px}
  <div id="look"></div>
  <div class="tabs" id="modes"></div>
  <div class="maps" id="maps"></div>
- <div class="opt" id="mspeed" style="margin:-2px 0 12px"></div>
+ <div class="opt" id="mspeed" style="margin:-2px 0 6px"></div><div id="mtime" style="margin:0 0 12px"></div>
  <div class="col">
   <button id="solo">🐟 봇이랑 바로 하기</button>
   <button id="create" class="alt">🏠 친구 방 만들기</button>
@@ -191,11 +191,11 @@ body.touch #tasks .row1{padding:6px 5px}
 <div id="big"><h2 id="bt"></h2><p id="bp"></p><canvas id="bc" width="520" height="190"></canvas></div>
 <a id="home" href="https://jaycestart.github.io/playverse/">← PLAYVERSE</a>
 
-<script src="game.js?v=7"></script>
+<script src="game.js?v=8"></script>
 <script>
 'use strict';
 const G=NYANG,T=G.T,$=id=>document.getElementById(id);
-let hat=Math.min(G.HATS-1,+localStorage.getItem('nyang-hat')||0),acc=Math.min(G.ACCS-1,+localStorage.getItem('nyang-acc')||0),modePick=+localStorage.getItem('nyang-mode')?1:0,speedPick=+localStorage.getItem('nyang-speed')||100,mode=0,speed=100;
+let hat=Math.min(G.HATS-1,+localStorage.getItem('nyang-hat')||0),acc=Math.min(G.ACCS-1,+localStorage.getItem('nyang-acc')||0),modePick=+localStorage.getItem('nyang-mode')?1:0,speedPick=+localStorage.getItem('nyang-speed')||100,times=Object.assign({talk:25,vote:30,time:90},JSON.parse(localStorage.getItem('nyang-times')||'{}')),mode=0,speed=100;
 let M=G.MAPS[0],mapPick=localStorage.getItem('nyang-map')===null?-1:+localStorage.getItem('nyang-map'),pin=null,guide={t:0,path:null,key:''},shake=0;
 if(!(mapPick>=-1&&mapPick<G.MAPS.length))mapPick=-1;
 const SERVER=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)?'ws://localhost:8787/nyang':'wss://sullae-run-server.onrender.com/nyang';
@@ -266,11 +266,11 @@ addEventListener('online',()=>{if(re&&!net)retry()});
 function leave(){if(net){if(!solo&&key)net.send('{"t":"bye"}');net.close()}endRecon();net=null;key=null;me=0;roster={}}
 function toMenu(m){leave();phase='menu';task=null;$('big').classList.remove('on');show('menu');$('msg').textContent=m||''}
 function onMsg(d){switch(d.t){
- case'you':me=d.id;code=d.code;key=d.k||null;endRecon();$('msg').textContent='';if(solo)setTimeout(()=>{send({t:'cfg',map:mapPick,mode:modePick,speed:speedPick});send({t:'start'})});break;
+ case'you':me=d.id;code=d.code;key=d.k||null;endRecon();$('msg').textContent='';if(solo)setTimeout(()=>{send({t:'cfg',map:mapPick,mode:modePick,speed:speedPick,...times});send({t:'start'})});break;
  case'err':toMenu(d.m);break;
  case'lobby':host=d.host;cfg=d.cfg;roster={};for(const p of d.players)roster[p.id]=p;
   if(d.phase==='lobby'){phase='lobby';$('big').classList.remove('on');task=null;show(solo&&!ended?'menu':'lobby');drawLobby()}break;
- case'start':ended=false;M=G.MAPS[d.map];chunks.clear();pin=null;guide={t:0,path:null,key:''};initFx();$('sabair').textContent=M.def.air[0]+' '+M.def.air[1]+' (75초)';role=d.role;mode=d.mode;speed=d.speed;job=d.job||null;checked={};guarded=0;snap={pr:0,cd:0,sab:null,sc:0,v:-1,calls:1,ab:0,tag:0};$('toast').style.display='none';mates=d.mates;tasks=d.tasks;alive=true;killed=false;others.clear();bodies=[];dead=new Set();phase='play';showMap=false;show(null);if(mode&&role==='imp')snap.tag=[85,0,8,0];
+ case'start':ended=false;M=G.MAPS[d.map];chunks.clear();pin=null;guide={t:0,path:null,key:''};initFx();$('sabair').textContent=M.def.air[0]+' '+M.def.air[1]+' (75초)';role=d.role;mode=d.mode;speed=d.speed;job=d.job||null;checked={};guarded=0;snap={pr:0,cd:0,sab:null,sc:0,v:-1,calls:1,ab:0,tag:0};$('toast').style.display='none';mates=d.mates;tasks=d.tasks;alive=true;killed=false;others.clear();bodies=[];dead=new Set();phase='play';showMap=false;show(null);if(mode&&role==='imp')snap.tag=[d.time||90,0,8,0];
   if(d.back){ended=false;$('big').classList.remove('on');toast('🔌 다시 연결됐어요');break}
   if(mode)big(role==='imp'?'🐾 당신은 술래!':'🏃 도망쳐라!',role==='imp'?'8초 뒤에 출발해서 모두 잡으세요':'술래에게 잡히면 나도 술래가 돼요. 끝까지 버티세요',role==='imp'?'#ff7d7d':'#38d97a',3,role==='imp'?[me]:mates);
   else big(role==='imp'?'당신은 범인':job?'당신은 '+JOB[job].icon+' '+JOB[job].name:'당신은 고양이',role==='imp'?(mates.length>1?'한패: '+mates.filter(i=>i!==me).map(i=>roster[i].name).join(', '):'들키지 않게 해치우세요'):job?JOB[job].desc:`우리 중에 범인이 ${d.n}마리 있어요`,role==='imp'?'#ff7d7d':'#4fd8e8',3,role==='imp'?mates:[me]);break;
@@ -324,7 +324,12 @@ function saveLook(v){hat=v.hat;acc=v.acc;localStorage.setItem('nyang-hat',hat);l
 function menuLook(){looks($('look'),{color,hat,acc},v=>{saveLook(v);menuLook()})}
 function menuColors(){swatches($('colors'),color,new Set(),i=>{color=i;localStorage.setItem('nyang-color',i);menuColors();menuLook()})}
 function modeTabs(el,cur,can,fn){el.innerHTML='';['🔪 범인 찾기','🏃 술래잡기'].forEach((n,k)=>{const b=document.createElement('button');b.type='button';b.textContent=n;if(k===cur)b.className='sel';b.onclick=()=>{if(can)fn(k)};el.appendChild(b)})}
-function menuModes(){modeTabs($('modes'),modePick,true,k=>{modePick=k;localStorage.setItem('nyang-mode',k);menuModes()})}
+function menuModes(){modeTabs($('modes'),modePick,true,k=>{modePick=k;localStorage.setItem('nyang-mode',k);menuModes();menuTime()})}
+const secs=s=>s<60?s+'초':Math.floor(s/60)+'분'+(s%60?' '+s%60+'초':'');
+const TIMES={talk:['🗣️ 토론 시간',5,10,90],vote:['🗳️ 투표 시간',5,15,90],time:['⏱️ 술래잡기 시간',15,45,300]};
+function menuTime(){const ks=modePick?['time']:['talk','vote'];
+ $('mtime').innerHTML=ks.map(k=>{const[n]=TIMES[k];return`<div class="opt" style="margin:0 0 6px"><span>${n}</span><span><button type="button" class="alt" data-k="${k}" data-d="-1">−</button><span class="v">${secs(times[k])}</span><button type="button" class="alt" data-k="${k}" data-d="1">+</button></span></div>`}).join('');
+ for(const b of $('mtime').querySelectorAll('button'))b.onclick=()=>{const k=b.dataset.k,[,st,lo,hi]=TIMES[k];times[k]=Math.max(lo,Math.min(hi,times[k]+st*b.dataset.d));localStorage.setItem('nyang-times',JSON.stringify(times));menuTime()}}
 function menuSpeed(){speedPick=Math.max(75,Math.min(175,speedPick));$('mspeed').innerHTML='<span>🐾 속도</span><span><button type="button" class="alt" data-d="-25">−</button><span class="v">'+speedPick+'%</span><button type="button" class="alt" data-d="25">+</button></span>';
  for(const b of $('mspeed').querySelectorAll('button'))b.onclick=()=>{speedPick+=+b.dataset.d;menuSpeed();localStorage.setItem('nyang-speed',speedPick)}}
 
@@ -339,8 +344,8 @@ function drawLobby(){
  const ps=Object.values(roster);
  $('plist').innerHTML=ps.map(p=>`<div><span class="dot" style="background:${G.COLORS[p.color][0]}"></span>${esc(p.name)}${p.id===host?' 👑':''}</div>`).join('');
  const mine=roster[me];swatches($('lcolors'),mine?mine.color:-1,new Set(ps.map(p=>p.color)),i=>send({t:'color',c:i}));
- const rows=[['total','전체 고양이 (빈자리는 봇)',1],['imps','범인 수',1],['tasks','한 명당 임무',1],['speed','🐾 속도 (%)',25],['cool','해치우기 대기(초)',5],['doctor','💉 의사',1],['police','🔍 경찰',1]].filter(r=>!cfg.mode||['total','imps','speed'].includes(r[0]));
- $('opts').innerHTML=rows.map(([k,n])=>`<div class="opt"><span>${n}</span><span>${me===host?`<button class="alt" data-o="${k}" data-d="-1">−</button>`:''}<span class="v">${k==='doctor'||k==='police'?(cfg[k]?'있음':'없음'):cfg[k]}</span>${me===host?`<button class="alt" data-o="${k}" data-d="1">+</button>`:''}</span></div>`).join('');
+ const rows=[['total','전체 고양이 (빈자리는 봇)',1],['imps','범인 수',1],['tasks','한 명당 임무',1],['speed','🐾 속도 (%)',25],['talk','🗣️ 토론 시간',5],['vote','🗳️ 투표 시간',5],['time','⏱️ 술래잡기 시간',15],['cool','해치우기 대기(초)',5],['doctor','💉 의사',1],['police','🔍 경찰',1]].filter(r=>cfg.mode?['total','imps','speed','time'].includes(r[0]):r[0]!=='time');
+ $('opts').innerHTML=rows.map(([k,n])=>`<div class="opt"><span>${n}</span><span>${me===host?`<button class="alt" data-o="${k}" data-d="-1">−</button>`:''}<span class="v">${k==='doctor'||k==='police'?(cfg[k]?'있음':'없음'):k in TIMES?secs(cfg[k]):cfg[k]}</span>${me===host?`<button class="alt" data-o="${k}" data-d="1">+</button>`:''}</span></div>`).join('');
  for(const b of $('opts').querySelectorAll('button'))b.onclick=()=>{const r=rows.find(r=>r[0]===b.dataset.o);send({t:'cfg',[r[0]]:cfg[r[0]]+r[2]*b.dataset.d})};
  $('start').style.display=me===host?'':'none';
  $('lmsg').textContent=me===host?'6마리까지는 범인 1, 7~8마리는 최대 2, 9마리부터 최대 3':'방장이 시작하기를 기다리는 중…';
@@ -793,7 +798,7 @@ $('start').onclick=()=>send({t:'start'});
 $('leave').onclick=()=>toMenu('');
 $('invite').onclick=()=>{navigator.clipboard.writeText(location.origin+location.pathname+'?room='+code).then(()=>$('lmsg').textContent='링크를 복사했어요. 친구에게 보내 주세요!',()=>$('lmsg').textContent='복사하지 못했어요. 코드 '+code+' 를 알려 주세요.')};
 const q=new URLSearchParams(location.search).get('room');if(q&&/^\d{4}$/.test(q))$('code').value=q;
-menuColors();menuLook();menuModes();menuSpeed();
+menuColors();menuLook();menuModes();menuSpeed();menuTime();
 show('menu');
 window.__ny={step,G,onMsg,state:()=>({phase,me,role,job,checked,alive,tasks,my,snap,roster,others:[...others],bodies,task,net,code})};
 </script>
