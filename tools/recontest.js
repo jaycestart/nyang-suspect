@@ -1,0 +1,34 @@
+// 튕김 시험: 경기·대기실 도중 연결이 끊겼다가 같은 자리로 돌아오는지. node tools/recontest.js [ws주소]
+const WebSocket=require(require('path').resolve(__dirname,'../../sullae-run/node_modules/ws'));
+const URL_=process.argv[2]||'ws://localhost:8787/nyang',origin='http://localhost:8788';
+const open=first=>new Promise((ok,no)=>{const ws=new WebSocket(URL_,{origin}),log=[];ws.log=log;
+ ws.on('error',no);ws.on('open',()=>{ws.send(JSON.stringify({v:4,...first}));ok(ws)});ws.on('message',m=>log.push(JSON.parse(m)))});
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const check=(c,n)=>{console.log((c?'  ok  ':' FAIL ')+n);if(!c)process.exitCode=1};
+const last=(ws,t)=>ws.log.filter(m=>m.t===t).pop();
+const socks=[],go=async f=>{const w=await open(f);socks.push(w);await wait(1200);return w};
+(async()=>{
+ let a=await go({t:'create',name:'방장',color:0});
+ const A=last(a,'you');check(A,'방 만들기');
+ a.terminate();await wait(5000);
+ a=await go({t:'join',code:A.code,name:'방장',color:0,re:A.k});
+ check(last(a,'you'),'대기실에서 혼자 끊겨도 5초 뒤 같은 방으로 돌아옴');
+ if(!last(a,'you'))return;
+ let b=await go({t:'join',code:A.code,name:'친구',color:1});
+ const B=last(b,'you');
+ a.send(JSON.stringify({t:'start'}));await wait(2000);
+ const before=last(b,'start');check(before,'경기 시작');
+ b.terminate();await wait(3000);
+ b=await go({t:'join',code:A.code,name:'친구',color:1,re:B.k});
+ check(!last(b,'err'),'경기 도중 끊겨도 다시 들어갈 수 있음');
+ check(last(b,'you')&&last(b,'you').id===B.id,'같은 고양이로 돌아옴');
+ check(last(b,'start')&&last(b,'start').role===before.role,'역할이 그대로');
+ check(last(b,'pos')&&last(b,'s'),'위치·상태가 다시 옴');
+ const old=b;
+ b=await go({t:'join',code:A.code,re:B.k});
+ check(last(b,'you')&&last(b,'you').id===B.id,'죽은 연결이 남아 있어도 자리를 되찾음');
+ for(let i=0;i<10&&old.readyState===1;i++)await wait(500);
+ check(old.readyState!==1,'옛 연결은 서버가 닫음');
+ const c=await go({t:'join',code:A.code,name:'남',re:'wrong'});
+ check(last(c,'err'),'엉뚱한 열쇠로는 경기 중인 방에 못 들어옴');
+})().catch(e=>{console.error('오류',e.message);process.exitCode=1}).finally(()=>{for(const s of socks)s.terminate()});

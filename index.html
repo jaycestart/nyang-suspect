@@ -161,7 +161,8 @@ body.touch #tasks .row1{padding:6px 5px}
   <button class="act" id="bjob"><em></em><span></span></button>
   <button class="act" id="buse"><em>✋</em><span>사용<span class="k"> E</span></span></button>
  </div>
- <div id="toast"></div>
+ <div id="recon" style="display:none;position:fixed;inset:0;z-index:99;background:#04131fcc;align-items:center;justify-content:center;flex-direction:column;gap:14px;text-align:center;font-size:18px;font-weight:700"><div style="font-size:54px">🔌</div><div>연결이 잠깐 끊겼어요<br>다시 연결하는 중…</div><button type="button" class="alt" onclick="toMenu('')">그만하고 나가기</button></div>
+<div id="toast"></div>
  <div id="stick"><i></i></div>
 </div>
 
@@ -190,7 +191,7 @@ body.touch #tasks .row1{padding:6px 5px}
 <div id="big"><h2 id="bt"></h2><p id="bp"></p><canvas id="bc" width="520" height="190"></canvas></div>
 <a id="home" href="https://jaycestart.github.io/playverse/">← PLAYVERSE</a>
 
-<script src="game.js?v=4"></script>
+<script src="game.js?v=6"></script>
 <script>
 'use strict';
 const G=NYANG,T=G.T,$=id=>document.getElementById(id);
@@ -231,28 +232,50 @@ function goSolo(){
  net={send:s=>seat.message(s),close(){live=false;room.close()},room};
  send({t:'join',name:myName(),color,hat,acc,v:G.VER});
 }
+let key=null,re=null,heard=0;
+function connect(first,onDrop){
+ const ws=new WebSocket(SERVER);let open=false;
+ const drop=()=>{clearTimeout(to);ws.onopen=ws.onclose=ws.onmessage=null;ws.close();net=null;onDrop(open)};
+ let to=setTimeout(drop,re?8000:75000);
+ net={ws,drop,send:s=>{if(ws.readyState===1)ws.send(s)},close(){clearTimeout(to);ws.onopen=ws.onclose=ws.onmessage=null;ws.close()}};
+ ws.onopen=()=>{open=true;ws.send(JSON.stringify({...first,name:myName(),color,hat,acc,v:G.VER}))};
+ ws.onmessage=e=>{clearTimeout(to);heard=Date.now();onMsg(JSON.parse(e.data))};
+ ws.onclose=drop;
+}
 function goOnline(first){
  leave();solo=false;
  $('msg').textContent='서버에 연결하는 중… (오랜만이면 1분쯤 걸려요)';
- const ws=new WebSocket(SERVER);let open=false;
- const to=setTimeout(()=>ws.close(),75000);
- net={send:s=>{if(ws.readyState===1)ws.send(s)},close(){clearTimeout(to);ws.onclose=ws.onmessage=null;ws.close()}};
- ws.onopen=()=>{open=true;clearTimeout(to);ws.send(JSON.stringify({...first,name:myName(),color,hat,acc,v:G.VER}))};
- ws.onmessage=e=>onMsg(JSON.parse(e.data));
- ws.onclose=()=>{clearTimeout(to);net=null;toMenu(open?'서버와 연결이 끊겼어요.':'서버에 연결할 수 없어요. 잠시 뒤에 다시 하거나, 봇이랑 먼저 해 보세요.')};
+ connect(first,dropped);
 }
-function leave(){if(net)net.close();net=null;me=0;roster={}}
+/* 연결이 끊겨도 바로 내보내지 않고, 90초 동안 같은 자리로 다시 붙어 본다 */
+function dropped(open){
+ if(!key)return toMenu(open?'서버와 연결이 끊겼어요.':'서버에 연결할 수 없어요. 잠시 뒤에 다시 하거나, 봇이랑 먼저 해 보세요.');
+ re={until:Date.now()+90000,t:null};$('recon').style.display='flex';retry();
+}
+function retry(){
+ if(!re)return;clearTimeout(re.t);re.t=null;
+ if(net)return;
+ if(Date.now()>re.until)return toMenu('서버와 연결이 끊겼어요. 인터넷을 확인하고 다시 들어와 주세요.');
+ connect({t:'join',code,re:key},()=>{if(re)re.t=setTimeout(retry,1500);else dropped(true)});
+}
+function endRecon(){if(re)clearTimeout(re.t);re=null;$('recon').style.display='none'}
+setInterval(()=>{if(solo||re||!net||!net.ws||!key||document.hidden)return;
+ if((phase==='play'||phase==='meet'||phase==='eject')&&Date.now()-heard>10000)net.drop()},2000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return;heard=Date.now();if(re&&!net){re.until=Math.max(re.until,Date.now()+15000);retry()}});
+addEventListener('online',()=>{if(re&&!net)retry()});
+function leave(){if(net){if(!solo&&key)net.send('{"t":"bye"}');net.close()}endRecon();net=null;key=null;me=0;roster={}}
 function toMenu(m){leave();phase='menu';task=null;$('big').classList.remove('on');show('menu');$('msg').textContent=m||''}
 function onMsg(d){switch(d.t){
- case'you':me=d.id;code=d.code;$('msg').textContent='';if(solo)setTimeout(()=>{send({t:'cfg',map:mapPick,mode:modePick,speed:speedPick});send({t:'start'})});break;
+ case'you':me=d.id;code=d.code;key=d.k||null;endRecon();$('msg').textContent='';if(solo)setTimeout(()=>{send({t:'cfg',map:mapPick,mode:modePick,speed:speedPick});send({t:'start'})});break;
  case'err':toMenu(d.m);break;
  case'lobby':host=d.host;cfg=d.cfg;roster={};for(const p of d.players)roster[p.id]=p;
   if(d.phase==='lobby'){phase='lobby';$('big').classList.remove('on');task=null;show(solo&&!ended?'menu':'lobby');drawLobby()}break;
- case'start':ended=false;M=G.MAPS[d.map];chunks.clear();pin=null;guide={t:0,path:null,key:''};initFx();$('sabair').textContent=M.def.air[0]+' '+M.def.air[1]+' (75초)';role=d.role;mode=d.mode;speed=d.speed;job=d.job||null;checked={};guarded=0;snap={pr:0,cd:0,sab:null,sc:0,v:-1,calls:1,ab:0,tag:0};$('toast').style.display='none';mates=d.mates;tasks=d.tasks;alive=true;killed=false;others.clear();bodies=[];dead=new Set();phase='play';showMap=false;show(null);
+ case'start':ended=false;M=G.MAPS[d.map];chunks.clear();pin=null;guide={t:0,path:null,key:''};initFx();$('sabair').textContent=M.def.air[0]+' '+M.def.air[1]+' (75초)';role=d.role;mode=d.mode;speed=d.speed;job=d.job||null;checked={};guarded=0;snap={pr:0,cd:0,sab:null,sc:0,v:-1,calls:1,ab:0,tag:0};$('toast').style.display='none';mates=d.mates;tasks=d.tasks;alive=true;killed=false;others.clear();bodies=[];dead=new Set();phase='play';showMap=false;show(null);if(mode&&role==='imp')snap.tag=[85,0,8,0];
+  if(d.back){ended=false;$('big').classList.remove('on');toast('🔌 다시 연결됐어요');break}
   if(mode)big(role==='imp'?'🐾 당신은 술래!':'🏃 도망쳐라!',role==='imp'?'8초 뒤에 출발해서 모두 잡으세요':'술래에게 잡히면 나도 술래가 돼요. 끝까지 버티세요',role==='imp'?'#ff7d7d':'#38d97a',3,role==='imp'?[me]:mates);
   else big(role==='imp'?'당신은 범인':job?'당신은 '+JOB[job].icon+' '+JOB[job].name:'당신은 고양이',role==='imp'?(mates.length>1?'한패: '+mates.filter(i=>i!==me).map(i=>roster[i].name).join(', '):'들키지 않게 해치우세요'):job?JOB[job].desc:`우리 중에 범인이 ${d.n}마리 있어요`,role==='imp'?'#ff7d7d':'#4fd8e8',3,role==='imp'?mates:[me]);break;
  case'tagged':{if(!mates.includes(d.id))mates.push(d.id);const p=roster[d.id];
-  if(d.id===me){role='imp';shake=.6;sfx.died();task=null;big('잡혔다냥!','이제 당신도 술래예요. 남은 고양이를 잡으세요','#ff7d7d',2.4,[d.by])}
+  if(d.id===me){role='imp';if(snap.tag)snap.tag[2]=2.5;shake=.6;sfx.died();task=null;big('잡혔다냥!','이제 당신도 술래예요. 남은 고양이를 잡으세요','#ff7d7d',2.4,[d.by])}
   else{if(d.by===me){shake=.3;sfx.kill()}else sfx.vote();if(p)toast('🐾 '+p.name+' 고양이가 잡혔어요')}break}
  case'pos':my.x=d.x;my.y=d.y;my.ep=d.ep;break;
  case's':{const seen=new Set();for(const[id,x,y,a]of d.p){seen.add(id);let o=others.get(id);
@@ -541,11 +564,11 @@ function render(dt){
  if(snap.sab)M.FIX[snap.sab.k].forEach((f,i)=>{if(snap.sab.done[i])return;ctx.fillStyle='#ff5a5a44';ctx.beginPath();ctx.arc(f.x,f.y,38+Math.sin(now*7)*7,0,7);ctx.fill();ctx.font='34px sans-serif';ctx.textAlign='center';ctx.fillText('🛠️',f.x,f.y+11)});
  updateGuide(dt,list);drawGuide(now,list);
  const L=[];
- for(const[id,x,y]of bodies)if(roster[id])L.push({y:y-30,f:()=>cat(ctx,x,y,roster[id],1,0,false,.95,true)});
+ for(const[id,x,y]of bodies)if(roster[id])L.push({y:y-30,f:()=>cat(ctx,x,y,roster[id],1,0,false,.72,true)});
  for(const[id,o]of others){const p=roster[id];if(!p)continue;
   const f=Math.min(1,dt*14),dx=(o.tx-o.x)*f,dy=(o.ty-o.y)*f;o.x+=dx;o.y+=dy;if(Math.abs(o.tx-o.x)+Math.abs(o.ty-o.y)>3)o.walk+=dt*11;
-  L.push({y:o.y,f:()=>{cat(ctx,o.x,o.y+14,p,o.face,o.walk,!o.a);label(ctx,(id===guarded?'🛡️ ':'')+(id in checked?(checked[id]?'🚨 ':'✅ '):'')+p.name,o.x,o.y-(p.hat?108:88),mates.includes(id)||checked[id]?'#ff7d7d':'#fff')}})}
- if(roster[me]&&snap.v<0)L.push({y:my.y,f:()=>{cat(ctx,my.x,my.y+14,roster[me],my.face,my.walk,!alive);label(ctx,roster[me].name,my.x,my.y-(roster[me].hat?108:88),role==='imp'?'#ff7d7d':'#ffd86b')}});
+  L.push({y:o.y,f:()=>{cat(ctx,o.x,o.y+14,p,o.face,o.walk,!o.a,.75);label(ctx,(id===guarded?'🛡️ ':'')+(id in checked?(checked[id]?'🚨 ':'✅ '):'')+p.name,o.x,o.y-(p.hat?78:63),mates.includes(id)||checked[id]?'#ff7d7d':'#fff')}})}
+ if(roster[me]&&snap.v<0)L.push({y:my.y,f:()=>{cat(ctx,my.x,my.y+14,roster[me],my.face,my.walk,!alive,.75);label(ctx,roster[me].name,my.x,my.y-(roster[me].hat?78:63),role==='imp'?'#ff7d7d':'#ffd86b')}});
  L.sort((a,b)=>a.y-b.y).forEach(e=>e.f());
  if(alive){
   visR+=(myVision()-visR)*Math.min(1,dt*4);
