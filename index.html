@@ -194,7 +194,7 @@ body.touch #tasks .row1{padding:6px 5px}
 <div id="recon" style="display:none;position:fixed;inset:0;z-index:99;background:#04131fcc;align-items:center;justify-content:center;flex-direction:column;gap:14px;text-align:center;font-size:18px;font-weight:700"><div style="font-size:54px">🔌</div><div>연결이 잠깐 끊겼어요<br>다시 연결하는 중…</div><button type="button" class="alt" onclick="toMenu('')">그만하고 나가기</button></div>
 <a id="home" href="https://jaycestart.github.io/playverse/">← PLAYVERSE</a>
 
-<script src="game.js?v=9"></script>
+<script src="game.js?v=10"></script>
 <script>
 'use strict';
 const G=NYANG,T=G.T,$=id=>document.getElementById(id);
@@ -263,7 +263,7 @@ function retry(){
 }
 function endRecon(){if(re)clearTimeout(re.t);re=null;$('recon').style.display='none'}
 setInterval(()=>{if(solo||re||!net||!net.ws||!key||document.hidden)return;
- if((phase==='play'||phase==='meet'||phase==='eject')&&Date.now()-heard>10000)net.drop()},2000);
+ if(Date.now()-heard>6500)net.drop();else send({t:'hi'})},2000);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;heard=Date.now();if(re&&!net){re.until=Math.max(re.until,Date.now()+15000);retry()}});
 addEventListener('online',()=>{if(re&&!net)retry()});
 function leave(){if(net){if(!solo&&key)net.send('{"t":"bye"}');net.close()}endRecon();net=null;key=null;me=0;roster={}}
