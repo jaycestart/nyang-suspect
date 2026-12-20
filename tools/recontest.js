@@ -2,7 +2,7 @@
 const WebSocket=require(require('path').resolve(__dirname,'../../sullae-run/node_modules/ws'));
 const URL_=process.argv[2]||'ws://localhost:8787/nyang',origin='http://localhost:8788';
 const open=first=>new Promise((ok,no)=>{const ws=new WebSocket(URL_,{origin}),log=[];ws.log=log;
- ws.on('error',no);ws.on('open',()=>{ws.send(JSON.stringify({v:4,...first}));ok(ws)});ws.on('message',m=>log.push(JSON.parse(m)))});
+ ws.on('error',no);ws.on('open',()=>{ws.send(JSON.stringify({v:5,...first}));ok(ws)});ws.on('message',m=>log.push(JSON.parse(m)))});
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const check=(c,n)=>{console.log((c?'  ok  ':' FAIL ')+n);if(!c)process.exitCode=1};
 const last=(ws,t)=>ws.log.filter(m=>m.t===t).pop();

@@ -6,10 +6,10 @@ const open=first=>new Promise((ok,no)=>{const ws=new WebSocket(URL_,{origin}),lo
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const check=(c,n)=>{console.log((c?'  ok  ':' FAIL ')+n);if(!c)process.exitCode=1};
 (async()=>{
- const a=await open({t:'create',name:'방장',color:0,v:4});
+ const a=await open({t:'create',name:'방장',color:0,v:5});
  for(let i=0;i<150&&!a.log.some(m=>m.t==='you');i++)await wait(500);
  const you=a.log.find(m=>m.t==='you');check(you&&/^\d{4}$/.test(you.code),'방 만들기 '+(you&&you.code));
- const b=await open({t:'join',code:you.code,name:'친구',color:1,v:4});await wait(1500);
+ const b=await open({t:'join',code:you.code,name:'친구',color:1,v:5});await wait(1500);
  check(b.log.some(m=>m.t==='you'),'코드로 참가');
  check(a.log.filter(m=>m.t==='lobby').pop().players.length===2,'방장 화면에 두 명');
  a.send(JSON.stringify({t:'start'}));await wait(2000);
