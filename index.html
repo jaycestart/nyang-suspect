@@ -827,5 +827,17 @@ menuColors();menuLook();menuModes();menuSpeed();menuTime();
 show('menu');
 window.__ny={step,G,onMsg,state:()=>({phase,me,role,job,checked,alive,tasks,my,snap,roster,others:[...others],bodies,task,net,code})};
 </script>
+<script>
+/* PLAYVERSE 통합 계정: 닉네임과 고양이 모습을 계정에 저장한다 */
+{const s=document.createElement('script');s.src=(/^(jaycestart\.github\.io|localhost|127\.0\.0\.1)$/.test(location.hostname)?'':'https://jaycestart.github.io')+'/playverse/account.js?v=1';s.onload=()=>{
+ PV.pillWhen(()=>phase==='menu');
+ const put=(k,v)=>localStorage.setItem('nyang-'+k,v),fill=()=>{if(PV.user&&!$('name').value.trim()){$('name').value=PV.user.id.slice(0,10);put('name',$('name').value)}};
+ const look=()=>({name:$('name').value.trim(),color,hat,acc});let was='';
+ const set=d=>{$('name').value=String(d.name||'').slice(0,10);put('name',$('name').value);color=Math.max(0,d.color|0);put('color',color);saveLook({hat:Math.max(0,Math.min(G.HATS-1,d.hat|0)),acc:Math.max(0,Math.min(G.ACCS-1,d.acc|0))});menuColors();menuLook();was=JSON.stringify(look())};
+ was=JSON.stringify(look());
+ const S=PV.sync('nyang',{name:'누가 범인이냥',soft:true,get:look,set:d=>{set(d);fill()},reset:()=>set({})});
+ PV.on(fill);setInterval(()=>{const n=JSON.stringify(look());if(n!==was){was=n;S.touch()}},1000)};
+document.head.append(s)}
+</script>
 </body>
 </html>
