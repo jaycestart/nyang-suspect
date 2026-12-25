@@ -65,7 +65,7 @@ button.hot{background:#ff7d7d}
 .vp .ok{margin-left:auto;color:#38d97a}
 #skip{margin-top:6px;width:100%;padding:8px}
 #log{flex:1;min-height:60px;overflow-y:auto;background:#061725;border-radius:12px;margin:8px 0;padding:8px;font-size:13.5px;line-height:1.5;touch-action:pan-y}
-#log .g{opacity:.55}
+#log .g{opacity:.55}#log .flag{margin-left:8px;padding:3px 8px;font-size:11.5px;background:none;border:1px solid #ffffff30;border-radius:8px;color:#a9c4d3;box-shadow:none;cursor:pointer}
 #quick{display:flex;gap:6px;overflow-x:auto;margin-bottom:6px;touch-action:pan-x}
 #quick button{padding:6px 10px;font-size:12px;font-weight:600;white-space:nowrap}
 #chat{display:flex;gap:8px}#chat button{flex:none}
@@ -194,7 +194,7 @@ body.touch #tasks .row1{padding:6px 5px}
 <div id="recon" style="display:none;position:fixed;inset:0;z-index:99;background:#04131fcc;align-items:center;justify-content:center;flex-direction:column;gap:14px;text-align:center;font-size:18px;font-weight:700"><div style="font-size:54px">🔌</div><div>연결이 잠깐 끊겼어요<br>다시 연결하는 중…</div><button type="button" class="alt" onclick="toMenu('')">그만하고 나가기</button></div>
 <a id="home" href="https://jaycestart.github.io/playverse/">← PLAYVERSE</a>
 
-<script src="game.js?v=10"></script>
+<script src="game.js?v=11"></script>
 <script>
 'use strict';
 const G=NYANG,T=G.T,$=id=>document.getElementById(id);
@@ -269,7 +269,7 @@ addEventListener('online',()=>{if(re&&!net)retry()});
 function leave(){if(net){if(!solo&&key)net.send('{"t":"bye"}');net.close()}endRecon();net=null;key=null;me=0;roster={}}
 function toMenu(m){leave();phase='menu';task=null;$('big').classList.remove('on');show('menu');$('msg').textContent=m||''}
 function onMsg(d){switch(d.t){
- case'you':me=d.id;code=d.code;key=d.k||null;endRecon();$('msg').textContent='';if(solo)setTimeout(()=>{send({t:'cfg',map:mapPick,mode:modePick,speed:speedPick,...times});send({t:'start'})});break;
+ case'you':if(d.code!==code||me!==d.id)hushed.clear();me=d.id;code=d.code;key=d.k||null;endRecon();$('msg').textContent='';if(solo)setTimeout(()=>{send({t:'cfg',map:mapPick,mode:modePick,speed:speedPick,...times});send({t:'start'})});break;
  case'err':toMenu(d.m);break;
  case'lobby':host=d.host;cfg=d.cfg;roster={};for(const p of d.players)roster[p.id]=p;
   if(d.phase==='lobby'){phase='lobby';$('big').classList.remove('on');task=null;show(solo&&!ended?'menu':'lobby');drawLobby()}break;
@@ -302,8 +302,9 @@ function onMsg(d){switch(d.t){
  case'died':alive=false;task=null;if(d.by){shake=.7;killed=true;sfx.died();show(null);big('당했다냥…',roster[d.by].name+' 고양이가 범인이었어요. 유령이 되어 임무는 계속할 수 있어요.','#ff7d7d',3.5,[d.by])}break;
  case'meet':phase='meet';task=null;guarded=0;showMap=false;meet={...d,t0:performance.now()};dead=new Set(d.dead);myVote=null;voted=new Set();bodies=[];
   $('log').innerHTML='';sfx.meet();show('meet');$('big').classList.remove('on');drawMeet();break;
- case'chat':{if(phase!=='meet')break;const p=roster[d.id];if(!p)break;const e=document.createElement('div');if(d.ghost)e.className='g';
-  e.innerHTML=`<b style="color:${G.COLORS[p.color][0]}">${esc(p.name)}</b> ${esc(d.text)}`;$('log').appendChild(e);$('log').scrollTop=1e6;break}
+ case'chat':{if(phase!=='meet')break;const p=roster[d.id];if(!p||hushed.has(d.id))break;const e=document.createElement('div');if(d.ghost)e.className='g';
+  e.innerHTML=`<b style="color:${G.COLORS[p.color][0]}">${esc(p.name)}</b> ${esc(d.text)}`;e.dataset.p=d.id;if(d.id!==me)e.appendChild(flagBtn(d.id));$('log').appendChild(e);$('log').scrollTop=1e6;break}
+ case'muted':toast(d.id===me?'신고를 여러 번 받아서 이 방에서는 채팅할 수 없어요.':`${roster[d.id]?roster[d.id].name:'친구'}의 채팅이 막혔어요.`);break;
  case'voted':voted.add(d.id);sfx.vote();drawMeet();break;
  case'eject':phase='eject';show(null);if(d.out)dead.add(d.out);big(d.text,[Object.entries(d.votes).map(([to,vs])=>(+to?(roster[to]?roster[to].name:'?'):'넘기기')+' '+vs.length+'표').join(' · '),d.out?`남은 범인 ${d.left}마리`:''].filter(x=>x).join('  —  '),d.out?'#ffd86b':'#8fbdd4',5.8,d.out?[d.out]:[]);break;
  case'resume':phase='play';show(null);$('big').classList.remove('on');break;
@@ -361,6 +362,12 @@ function drawLobby(){
  $('start').style.display=me===host?'':'none';
  $('lmsg').textContent=me===host?cfg.mode?'최대 '+G.MAX_CATS+'명까지 들어올 수 있어요':'최대 '+G.MAX_CATS+'명 · 범인은 6마리까지 1, 8마리까지 2, 11마리까지 3, 그 위로 4':'방장이 시작하기를 기다리는 중…';
 }
+
+/* ── 채팅 신고: 두 번 누르면 그 사람 말을 내 화면에서 가리고 방에 알린다 ── */
+const hushed=new Set();
+function flagBtn(id){const b=document.createElement('button');b.type='button';b.className='flag';b.textContent='신고';
+ b.onclick=()=>{if(!b.dataset.s){b.dataset.s=1;b.textContent='가리고 신고할까요?';setTimeout(()=>{delete b.dataset.s;b.textContent='신고'},3000);return}
+  hushed.add(id);send({t:'flag',id});document.querySelectorAll('#log [data-p="'+id+'"]').forEach(e=>e.remove());toast('신고했어요. 이 방에서 이 고양이의 말이 보이지 않아요.')};return b}
 
 /* ── 회의 ── */
 function drawMeet(){
