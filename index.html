@@ -192,7 +192,7 @@ body.touch #tasks .row1{padding:6px 5px}
 
 <div id="big"><h2 id="bt"></h2><p id="bp"></p><canvas id="bc" width="520" height="190"></canvas></div>
 <div id="recon" style="display:none;position:fixed;inset:0;z-index:99;background:#04131fcc;align-items:center;justify-content:center;flex-direction:column;gap:14px;text-align:center;font-size:18px;font-weight:700"><div style="font-size:54px">🔌</div><div>연결이 잠깐 끊겼어요<br>다시 연결하는 중…</div><button type="button" class="alt" onclick="toMenu('')">그만하고 나가기</button></div>
-<a id="home" href="https://jaycestart.github.io/playverse/">← PLAYVERSE</a>
+<a id="home" href="https://jaycestart.github.io/riftarc/">← RIFTARC</a>
 
 <script src="game.js?v=11"></script>
 <script>
@@ -835,8 +835,8 @@ show('menu');
 window.__ny={step,G,onMsg,state:()=>({phase,me,role,job,checked,alive,tasks,my,snap,roster,others:[...others],bodies,task,net,code})};
 </script>
 <script>
-/* PLAYVERSE 통합 계정: 닉네임과 고양이 모습을 계정에 저장한다 */
-{const s=document.createElement('script');s.src=(/^(jaycestart\.github\.io|localhost|127\.0\.0\.1)$/.test(location.hostname)?'':'https://jaycestart.github.io')+'/playverse/account.js?v=1';s.onload=()=>{
+/* RIFTARC 통합 계정: 닉네임과 고양이 모습을 계정에 저장한다 */
+{const s=document.createElement('script');s.src=(/^(jaycestart\.github\.io|localhost|127\.0\.0\.1)$/.test(location.hostname)?'':'https://jaycestart.github.io')+'/riftarc/account.js?v=1';s.onload=()=>{
  PV.pillWhen(()=>phase==='menu');
  const put=(k,v)=>localStorage.setItem('nyang-'+k,v),fill=()=>{if(PV.user&&!$('name').value.trim()){$('name').value=PV.user.id.slice(0,10);put('name',$('name').value)}};
  const look=()=>({name:$('name').value.trim(),color,hat,acc});let was='';
