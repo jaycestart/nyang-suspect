@@ -308,7 +308,7 @@ function onMsg(d){switch(d.t){
  case'voted':voted.add(d.id);sfx.vote();drawMeet();break;
  case'eject':phase='eject';show(null);if(d.out)dead.add(d.out);big(d.text,[Object.entries(d.votes).map(([to,vs])=>(+to?(roster[to]?roster[to].name:'?'):'넘기기')+' '+vs.length+'표').join(' · '),d.out?`남은 범인 ${d.left}마리`:''].filter(x=>x).join('  —  '),d.out?'#ffd86b':'#8fbdd4',5.8,d.out?[d.out]:[]);break;
  case'resume':phase='play';show(null);$('big').classList.remove('on');break;
- case'end':{phase='end';ended=true;task=null;show(null);const won=(d.win==='imp')===(role==='imp');won?sfx.win():sfx.lose();
+ case'end':{phase='end';ended=true;task=null;show(null);const won=(d.win==='imp')===(role==='imp');won?sfx.win():sfx.lose();window.PV&&PV.play&&PV.play({w:won,v:won?10:3});
   big(won?'승리!':'패배…',d.why+(mode?' · 술래: ':' · 범인: ')+d.imps.map(i=>roster[i]?roster[i].name:'?').join(', '),won?'#38d97a':'#ff7d7d',99,d.imps);break}
 }}
 let ended=false,bigT=null,full={},puffs=[];
