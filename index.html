@@ -103,6 +103,20 @@ body.touch #tasks .row1{padding:6px 5px}
 .looks canvas{width:100%;height:100%;display:block}
 #home{position:fixed;left:12px;bottom:10px;z-index:6;color:#5f8da6;font-size:12px;text-decoration:none}
 @media (max-width:640px){.act{width:70px;height:70px;font-size:10.5px}.act em{font-size:22px}#where{top:auto;bottom:6px}#tasks{font-size:11px}#meet .card{padding:14px}#votes{grid-template-columns:1fr 1fr}.vp{font-size:12px;min-height:36px;padding:4px 6px}}
+/* 손가락 크기와 휴대폰 가로·세로 배치 */
+.act:disabled{opacity:.42}#buse{grid-column:2}
+body.touch .tabs button{min-height:48px;font-size:13.5px}body.touch .opt button{min-width:48px;min-height:48px}body.touch .colors{gap:6px}body.touch .colors i{width:44px;height:44px}body.touch #tasks .row1{padding:9px 5px;line-height:1.4}
+body.touch #quick button{min-height:46px;padding:6px 14px;font-size:13.5px;flex:none}body.touch .vp,body.touch #skip{min-height:46px}body.touch #votes.many .vp{min-height:42px}body.touch #log .flag{padding:8px 12px}
+body.touch #menu{padding-bottom:44px}body.touch #menu .card{display:flex;flex-direction:column}body.touch #menu .card>*{order:2;flex:none}body.touch #menu .card>h1,body.touch #menu .card>.sub,body.touch #menu .card>#name{order:0}body.touch #menu .card>.col{order:1;margin-top:10px}body.touch #menu .card>.msg{order:1;margin-top:4px}body.touch #home{padding:10px 6px;bottom:2px}
+body.touch #task canvas{width:min(100%,calc(100vh - 190px));width:min(100%,calc(100dvh - 190px));margin:10px auto}
+@media (max-width:640px) and (orientation:portrait){body.touch #menu{padding-top:52px}}
+@media (orientation:landscape) and (max-height:520px){
+ .scr{padding:8px max(14px,env(safe-area-inset-right)) 8px max(14px,env(safe-area-inset-left))}body.touch #menu{padding-bottom:8px}body.touch #menu .card{width:min(520px,100%)}
+ #left{left:calc(10px + env(safe-area-inset-left))}#mapb{right:calc(10px + env(safe-area-inset-right))}
+ #task .card{width:min(700px,100%);display:grid;grid-template-columns:1fr auto;grid-template-rows:auto 1fr auto;gap:4px 18px;padding:14px 18px;text-align:left}#task #tname{font-size:20px}#task canvas,body.touch #task canvas{grid-column:2;grid-row:1/4;margin:0;width:auto;height:calc(100vh - 48px);height:calc(100dvh - 48px)}#task .help{font-size:15px}
+ #meet .card{width:100%;max-width:980px;height:100%;padding:10px 14px;display:grid;grid-template-columns:1.15fr 1fr;grid-template-rows:auto auto minmax(0,1fr) auto auto;gap:4px 12px}#mt{grid-column:1;grid-row:1;font-size:16px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#mtime{grid-column:2;grid-row:1;margin:0;text-align:right;align-self:center}#votes{grid-column:1;grid-row:2/5;overflow-y:auto;align-content:start;touch-action:pan-y}#skip{grid-column:1;grid-row:5;margin:0}#log{grid-column:2;grid-row:2/4;margin:0;min-height:0}#quick{grid-column:2;grid-row:4;margin:0;min-width:0}#chat{grid-column:2;grid-row:5;min-width:0}#chat input{min-width:0}
+ #big h2{font-size:38px}#big p{font-size:15px;margin-top:6px}#big canvas{height:130px;width:auto}#vents{bottom:12px;width:44%}#alarm{top:40px}#sabm .card{padding:14px}}
+@media (orientation:landscape) and (max-height:250px){#votes,#skip,#quick,#mt{display:none}#meet .card{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) auto}#mtime{grid-column:1;grid-row:1}#log{grid-column:1;grid-row:2}#chat{grid-column:1;grid-row:3}}
 </style>
 </head>
 <body>
@@ -316,7 +330,7 @@ const puff=(i,e)=>{const s=M.SPOTS[i];if(s)puffs.push({x:s.x,y:s.y,e,t:1})};
 function big(t,p,c,sec,ids){
  $('bt').textContent=t;$('bt').style.color=c;$('bp').textContent=p;$('big').classList.add('on');
  const cv=$('bc'),x=cv.getContext('2d');x.clearRect(0,0,520,190);
- ids.forEach((id,i)=>{const r=roster[id];if(r)cat(x,260+(i-(ids.length-1)/2)*150,178,r,1,0,false,1.55)});
+ const gap=Math.min(150,500/ids.length);ids.forEach((id,i)=>{const r=roster[id];if(r)cat(x,260+(i-(ids.length-1)/2)*gap,178,r,1,0,false,Math.min(1.55,gap/90))});
  clearTimeout(bigT);bigT=setTimeout(()=>$('big').classList.remove('on'),sec*1000);
 }
 
@@ -697,7 +711,7 @@ tap($('mapb'),()=>{showMap=!showMap});
 let hudKey='',ventKey='',lblKey='';
 function setLabel(id,text,key){const e=$(id).querySelector('span'),h=text+'<span class="k"> '+key+'</span>';if(e.dataset.h!==h){e.dataset.h=h;e.innerHTML=h}}
 function hud(){
- if(phase!=='play')return;const c=context();
+ if(phase!=='play')return;const c=context();$('left').style.visibility=$('where').style.visibility=showMap?'hidden':'';
  const set=(id,vis,on)=>{const e=$(id);e.style.display=vis?'':'none';e.disabled=!on};
  set('buse',!mode||mode===2&&alive,!!c.use);set('breport',alive&&!mode,c.report!==null);
  set('bkill',role==='imp'&&alive,c.kill!==null);set('bvent',role==='imp'&&alive&&!mode,c.vent);set('bsab',role==='imp'&&!mode,!snap.sab&&snap.sc<=0);
